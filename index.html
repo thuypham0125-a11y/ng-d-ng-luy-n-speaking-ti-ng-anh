@@ -416,6 +416,7 @@ td.n,th.n{text-align:right}
   <h2>Cài đặt</h2>
   <div class="set">
    <div><label>Tốc độ giọng đọc</label><div class="seg" id="sRate"></div></div>
+   <div id="vBox"><label for="sVoice">Giọng đọc</label><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="sVoice"></select><button class="btn" id="vTry">Nghe thử</button></div><p class="note">Em tự chọn giọng nữ rõ nhất có trên máy (ưu tiên giọng Google). Không ưng thì chị chọn giọng khác ở đây.</p></div>
    <div><label>Dữ liệu</label><button class="btn" id="sReset">Xóa toàn bộ tiến độ</button><p class="note" id="syncNote">Tiến độ lưu trên trình duyệt này của máy này. Hãy luôn mở trang ở cùng một trình duyệt để không mất tiến độ.</p></div>
   </div>
  </div>
@@ -525,13 +526,27 @@ function appNote(){
  n.innerHTML="<b>Muốn nói bằng mic?</b> Trình duyệt trong app này có thể chặn mic. "+(android?'<a href="'+esc(chrome)+'">Mở bằng Chrome</a>.':"Bấm nút chia sẻ hoặc dấu ba chấm rồi chọn <b>Mở bằng Safari</b>.")+" Không có mic thì bạn vẫn học được bằng cách gõ.";
  n.hidden=false}
 let D=null,T=null,AI=null;
+// web voices: prefer a clear female voice (Google first)
+const VPREF=[/^Google US English$/i,/en-us-x-(sfg|tpf|iob|iog|tpc)/i,/Google UK English Female/i,/Samantha/i,/(Aria|Jenny|Ava|Emma|Michelle|Ana).*(Online|Natural)/i,/Microsoft (Aria|Jenny|Zira)/i,/Google.*English/i,/(Ava|Allison|Susan|Karen|Serena|Moira|Tessa|Victoria|Nicky|Zoe)/i,/female/i];
+function enVoices(){try{return speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang)||/^en$/i.test(v.lang))}catch(e){return[]}}
+function webVoice(){const vs=enVoices();if(!vs.length)return null;
+ if(S.voice){const m=vs.find(v=>v.name===S.voice);if(m)return m}
+ for(const r of VPREF){const m=vs.find(v=>r.test(v.name)&&/en[-_]US/i.test(v.lang))||vs.find(v=>r.test(v.name));if(m)return m}
+ return vs.find(v=>/en[-_]US/i.test(v.lang))||vs[0]}
+function utt(text,pitch){const u=new SpeechSynthesisUtterance(text),v=webVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang="en-US";u.rate=S.rate;u.pitch=pitch||1;return u}
+function voiceUI(){const box=$("vBox");if(!box)return;if(T||!window.speechSynthesis){box.hidden=true;return}
+ const vs=enVoices(),cur=webVoice(),sel=$("sVoice");if(!vs.length){sel.innerHTML='<option>Giọng mặc định của máy</option>';return}
+ sel.innerHTML=vs.map(v=>`<option value="${esc(v.name)}"${cur&&v.name===cur.name?" selected":""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("");
+ sel.onchange=()=>{S.voice=sel.value;save();speak("Hi! This is my voice. Let's practice together.")};
+ $("vTry").onclick=()=>speak("Hi! This is my voice. Let's practice together.")}
+try{speechSynthesis.getVoices();speechSynthesis.addEventListener("voiceschanged",voiceUI)}catch(e){}
 function speak(text,voice){
  if(T)return T.speak(text,{language:"en",rate:S.rate,...(voice?{voice}:{})}).catch(()=>{});
- return new Promise(res=>{try{const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=S.rate;u.pitch=voice==="airy"?1.15:1;u.onend=res;u.onerror=res;speechSynthesis.cancel();speechSynthesis.speak(u);setTimeout(res,9000)}catch(e){res()}});
+ return new Promise(res=>{try{const u=utt(text,voice==="airy"?1.08:1);u.onend=res;u.onerror=res;speechSynthesis.cancel();speechSynthesis.speak(u);setTimeout(res,9000)}catch(e){res()}});
 }
 function speakLines(lines){
  if(T)return T.speak(lines.map(l=>({text:l.en,voice:l.who==="A"?"airy":"rounded",language:"en"}))).catch(()=>{});
- try{speechSynthesis.cancel();lines.forEach(l=>{const u=new SpeechSynthesisUtterance(l.en);u.lang="en-US";u.rate=S.rate;u.pitch=l.who==="A"?1.15:.9;speechSynthesis.speak(u)})}catch(e){}
+ try{speechSynthesis.cancel();lines.forEach(l=>{speechSynthesis.speak(utt(l.en,l.who==="A"?1.1:.95))})}catch(e){}
 }
 // dictation: one target at a time
 const MT={};let micT=null,buf="",listening=false;
@@ -820,6 +835,7 @@ function renderProgress(){
   return`<div class="r"><span>Ngày ${x.n} · ${esc(x.title)}</span><span class="tr"><i style="width:${100*m/30}%"></i><i class="l" style="width:${100*(lr-m)/30}%"></i></span><span class="muted small">${m}/30</span></div>`}).join("");
  $("logT").innerHTML=ks.slice(0,14).map(kk=>{const x=S.days[kk];return`<tr><td>${fmt(kk)}${kk===k?" (hôm nay)":""}</td><td class="n">${x.neu||0}</td><td class="n">${x.rev||0}</td><td class="n">${x.said||0}</td><td class="n">${x.said?Math.round(100*(x.ok||0)/x.said)+"%":"–"}</td><td class="n">${Math.round((x.sec||0)/60)}</td></tr>`}).join("")||`<tr><td colspan="6" class="muted">Chưa có buổi luyện nào.</td></tr>`;
  seg("sRate",[[0.8,"Chậm"],[1,"Bình thường"],[1.2,"Nhanh"]],S.rate,v=>{S.rate=+v;save();speak("This is how fast I'll speak.")});
+ voiceUI();
 }
 function seg(id,opts,cur,fn){const el=$(id);el.innerHTML=opts.map(([v,l])=>`<button data-v="${v}" class="${String(v)===String(cur)?"on":""}">${esc(l)}</button>`).join("");
  el.onclick=e=>{const b=e.target.closest("button");if(!b)return;el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));fn(b.dataset.v)}}
