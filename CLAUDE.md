@@ -19,6 +19,7 @@
 - Ngoài Claude (GitHub Pages, mở từ Zalo hoặc Telegram): mic dùng Web Speech API của trình duyệt (Chrome, Edge, Safari), giọng đọc dùng speechSynthesis, tiến độ lưu localStorage trên từng máy. Không có phần chấm bằng AI.
 - Trong Claude (artifact https://claude.ai/artifact/QGAdGT2SDP86ESx199Aedq): dùng các capability dictation, tts, sample (AI chấm câu và nhập vai), db (lưu tiến độ vào tài khoản).
 - Ôn tập ngắt quãng: khoảng cách 0, 1, 3, 7, 14, 30 ngày. Mỗi từ lên tối đa một mức mỗi ngày, mức 3 trở lên là "đã thuộc".
+- Giọng đọc ngoài Claude: tự chọn giọng nữ (ưu tiên Google US English, rồi Samantha, Aria/Jenny). Người dùng chọn lại được trong Tiến độ → Cài đặt → Giọng đọc, lưu ở `S.voice`. Chị từng chê giọng mặc định bị ồm.
 - Khóa localStorage: `noiphanxa.v1`. Khi sửa code phải giữ khóa và cấu trúc dữ liệu để không mất tiến độ cũ.
 
 ## Việc có thể làm tiếp
